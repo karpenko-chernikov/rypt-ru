@@ -3,9 +3,9 @@
 PARTNERS = [
     {
         "slug": "msu",
-        "name": "МГУ имени М. В. Ломоносова",
-        "short": "МГУ",
-        "url": "https://msu.ru/",
+        "name": "Физический факультет МГУ имени М. В. Ломоносова",
+        "short": "ФФ МГУ",
+        "url": "https://www.phys.msu.ru/",
         "logo": "img/partners/msu.png",
     },
     {
