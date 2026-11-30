@@ -648,11 +648,19 @@ class ContentPage(Page):
 
             context["partners"] = PARTNERS
         if self.slug == "rules":
-            from home.documents import CHARTER_PDF, REGULATION_PDF, VOK
+            from home.documents import (
+                CHARTER_PDF,
+                PROTOCOLS,
+                PROTOCOLS_DESCRIPTION,
+                REGULATION_PDF,
+                VOK,
+            )
 
             context["regulation_pdf"] = REGULATION_PDF
             context["charter_pdf"] = CHARTER_PDF
             context["vok"] = VOK
+            context["protocols"] = PROTOCOLS
+            context["protocols_description"] = PROTOCOLS_DESCRIPTION
         return context
 
 

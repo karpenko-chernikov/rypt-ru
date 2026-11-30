@@ -2383,6 +2383,118 @@ body:has(.page-documents .documents) main {
     margin-top: -0.25rem;
 }
 
+.documents-protokoly-panel {
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.protocols-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1rem;
+    padding: 0.25rem 0 2rem;
+}
+
+.protocol-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
+.protocol-preview {
+    display: grid;
+    place-items: center;
+    min-height: 9rem;
+    padding: 0.65rem;
+    background: rgb(0 0 0 / 0.22);
+}
+
+.protocol-preview img {
+    display: block;
+    max-width: 100%;
+    max-height: 21rem;
+    width: auto;
+    height: auto;
+    background: #fff;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+}
+
+.protocol-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.85rem 0.9rem 0.95rem;
+}
+
+.protocol-title {
+    margin: 0;
+    font-family: "Alumni Sans", "Arial Narrow", sans-serif;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+    text-transform: uppercase;
+}
+
+.protocol-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+
+.protocol-actions {
+    display: flex;
+    gap: 0.55rem;
+    margin-top: auto;
+    padding-top: 0.15rem;
+}
+
+.protocol-btn {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    padding: 0.5rem 0.4rem;
+    border: 1px solid var(--gold, #d9b24a);
+    color: var(--gold, #d9b24a);
+    text-decoration: none;
+    text-align: center;
+    line-height: 1.1;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.protocol-btn span {
+    font-weight: 800;
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.protocol-btn small {
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.protocol-btn:hover,
+.protocol-btn:focus-visible {
+    background: var(--gold, #d9b24a);
+    color: var(--bg);
+}
+
+.protocol-btn:hover small,
+.protocol-btn:focus-visible small {
+    color: var(--bg);
+}
+
 @media (max-width: 900px) {
     body.documents-route,
     body:has(.page-documents .documents) {

@@ -9,6 +9,10 @@
             <span class="radio" aria-hidden="true"></span>
             Общественное движение
         </button>
+        <button type="button" class="season-tab" role="tab" id="tab-protokoly" aria-controls="panel-protokoly" aria-selected="false" data-tab="protokoly" tabindex="-1">
+            <span class="radio" aria-hidden="true"></span>
+            Протоколы
+        </button>
     </div>
 
     <section class="season-panel documents-panel" role="tabpanel" id="panel-pravila" aria-labelledby="tab-pravila">
@@ -63,6 +67,36 @@
                     {% endfor %}
                 </ul>
             </aside>
+        </div>
+    </section>
+
+    <section class="season-panel documents-panel documents-protokoly-panel" role="tabpanel" id="panel-protokoly" aria-labelledby="tab-protokoly" hidden>
+        <div class="documents-toolbar">
+            <h2 class="documents-h2">Протоколы</h2>
+            <p class="documents-lead">{{ protocols_description }}</p>
+        </div>
+        <div class="protocols-grid">
+            {% for item in protocols %}
+            <article class="protocol-card">
+                <div class="protocol-preview">
+                    <img src="{% static item.image %}" alt="{{ item.title }}" loading="lazy">
+                </div>
+                <div class="protocol-body">
+                    <h3 class="protocol-title">{{ item.title }}</h3>
+                    <p class="protocol-note">Картинка — только предпросмотр. Для печати скачайте PDF или DOCX.</p>
+                    <div class="protocol-actions">
+                        <a class="protocol-btn protocol-btn--pdf" href="{% static item.pdf %}" download>
+                            <span>PDF</span>
+                            <small>для печати</small>
+                        </a>
+                        <a class="protocol-btn protocol-btn--docx" href="{% static item.docx %}" download>
+                            <span>DOCX</span>
+                            <small>для печати</small>
+                        </a>
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
         </div>
     </section>
 </div>
