@@ -878,13 +878,19 @@
             applyZoom();
         }
 
+        // Яркая шкала на тёмном фоне: синий → бирюза → золото → коралл.
+        var PREREG_SCALE = ["#3d8bfd", "#2ec4a0", "#f0c040", "#ff6a3d"];
+
         function fillForCount(count, maxCount) {
             if (!count || !maxCount) {
                 return "color-mix(in srgb, var(--fg) 12%, var(--bg))";
             }
-            var t = Math.max(0.18, Math.min(1, count / maxCount));
-            var pct = Math.round(18 + t * 72);
-            return "color-mix(in srgb, var(--gold) " + pct + "%, var(--bg))";
+            if (maxCount <= 1) return PREREG_SCALE[0];
+            var t = Math.max(0, Math.min(1, (count - 1) / (maxCount - 1)));
+            if (t <= 0.34) return PREREG_SCALE[0];
+            if (t <= 0.67) return PREREG_SCALE[1];
+            if (t < 1) return PREREG_SCALE[2];
+            return PREREG_SCALE[3];
         }
 
         function pluralTeams(n) {

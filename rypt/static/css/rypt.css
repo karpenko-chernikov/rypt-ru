@@ -2753,8 +2753,13 @@ body:has(.page-documents .documents) main {
 
 /* —— Предрегистрация на главной —— */
 .prereg {
-    margin: 2.4rem 0 1.2rem;
-    max-width: 78rem;
+    position: relative;
+    z-index: 1;
+    margin: 2.4rem auto 1.2rem;
+    max-width: min(78rem, 98vw);
+    padding: 0 1.4rem;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .prereg-head {
@@ -2837,11 +2842,14 @@ body:has(.page-documents .documents) main {
 }
 
 .prereg-svg-wrap .russia-region.has-teams {
-    stroke: color-mix(in srgb, var(--gold) 55%, var(--fg));
+    stroke: color-mix(in srgb, var(--fg) 45%, transparent);
+    stroke-width: 0.7;
 }
 
 .prereg-svg-wrap .russia-region.is-hot {
-    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--gold) 35%, transparent));
+    stroke: #fff3d0;
+    stroke-width: 0.85;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, #ff6a3d 55%, transparent));
 }
 
 .prereg-legend {
@@ -2860,9 +2868,10 @@ body:has(.page-documents .documents) main {
     border-radius: 999px;
     background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--gold) 22%, var(--bg)),
-        color-mix(in srgb, var(--gold) 55%, var(--bg)),
-        color-mix(in srgb, var(--gold) 88%, var(--fg))
+        #3d8bfd 0%,
+        #2ec4a0 35%,
+        #f0c040 68%,
+        #ff6a3d 100%
     );
 }
 
