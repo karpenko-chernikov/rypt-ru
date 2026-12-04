@@ -5,12 +5,18 @@ from wagtail import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
 from search import views as search_views
+from home import views as home_views
 
 urlpatterns = [
     # Единственный интерфейс редактирования для людей.
     path("dlya-redaktorov/", include("editor.urls")),
     path("documents/", include(wagtaildocs_urls)),
     path("search/", search_views.search, name="search"),
+    path(
+        "api/preregistration/",
+        home_views.preregistration_data,
+        name="preregistration_data",
+    ),
 ]
 
 # Wagtail/django-admin — локально (DEBUG) или когда явно включено (staging).

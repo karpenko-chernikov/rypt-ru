@@ -131,10 +131,10 @@
         var lastClone = originals[n - 1].cloneNode(true);
         firstClone.setAttribute("aria-hidden", "true");
         lastClone.setAttribute("aria-hidden", "true");
-        firstClone.querySelectorAll("[data-russia-map]").forEach(function (el) {
+        firstClone.querySelectorAll("[data-russia-map], [data-prereg]").forEach(function (el) {
             delete el.dataset.ready;
         });
-        lastClone.querySelectorAll("[data-russia-map]").forEach(function (el) {
+        lastClone.querySelectorAll("[data-russia-map], [data-prereg]").forEach(function (el) {
             delete el.dataset.ready;
         });
         deck.appendChild(firstClone);
@@ -841,7 +841,276 @@
         document.querySelectorAll("[data-russia-map]").forEach(initRussiaMap);
     }
 
+    function initPreregMap(root) {
+        if (!root || root.dataset.ready === "1") return;
+        // Клоны колоды (aria-hidden) не инициализируем — только живой слайд.
+        if (root.closest && root.closest('[aria-hidden="true"]')) return;
+        var svg = root.querySelector("svg");
+        var listEl = root.querySelector("[data-prereg-list]");
+        var statusEl = root.querySelector("[data-prereg-status]");
+        var metaEl = root.querySelector("[data-prereg-meta]");
+        var viewport = root.querySelector("[data-prereg-viewport]");
+        var zoomLayer = root.querySelector("[data-prereg-zoom]");
+        if (!svg || !listEl) return;
+        root.dataset.ready = "1";
+
+        var POLL_MS = 60000;
+        var scale = 1;
+        var tx = 0;
+        var ty = 0;
+        var minScale = 1;
+        var maxScale = 5;
+        var dragging = false;
+        var lastX = 0;
+        var lastY = 0;
+        var timer = null;
+
+        function applyZoom() {
+            if (!zoomLayer) return;
+            zoomLayer.style.transform =
+                "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+        }
+
+        function resetZoom() {
+            scale = 1;
+            tx = 0;
+            ty = 0;
+            applyZoom();
+        }
+
+        function fillForCount(count, maxCount) {
+            if (!count || !maxCount) {
+                return "color-mix(in srgb, var(--fg) 12%, var(--bg))";
+            }
+            var t = Math.max(0.18, Math.min(1, count / maxCount));
+            var pct = Math.round(18 + t * 72);
+            return "color-mix(in srgb, var(--gold) " + pct + "%, var(--bg))";
+        }
+
+        function pluralTeams(n) {
+            var mod10 = n % 10;
+            var mod100 = n % 100;
+            if (mod10 === 1 && mod100 !== 11) return n + " команда";
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) {
+                return n + " команды";
+            }
+            return n + " команд";
+        }
+
+        function paintMap(data) {
+            var maxCount = data.max_count || 0;
+            var byCode = {};
+            (data.regions || []).forEach(function (r) {
+                byCode[r.code] = r;
+            });
+            svg.querySelectorAll(".russia-region").forEach(function (path) {
+                var code = path.id;
+                var region = byCode[code];
+                var count = region ? region.count : 0;
+                path.style.fill = fillForCount(count, maxCount);
+                path.classList.toggle("has-teams", count > 0);
+                path.classList.toggle("is-hot", maxCount > 0 && count === maxCount && count > 0);
+                if (region) {
+                    path.setAttribute("title", region.name + ": " + pluralTeams(count));
+                } else {
+                    path.removeAttribute("title");
+                }
+            });
+        }
+
+        function renderList(data) {
+            var regions = data.regions || [];
+            var unresolved = data.unresolved || [];
+            var html = "";
+            regions.forEach(function (region) {
+                html += '<section class="prereg-region">';
+                html += '<div class="prereg-region-head">';
+                html += '<h3 class="prereg-region-name"></h3>';
+                html += '<span class="prereg-region-count"></span>';
+                html += "</div><ul class=\"prereg-teams\">";
+                (region.teams || []).forEach(function () {
+                    html += '<li><span class="prereg-team-name"></span><span class="prereg-team-school"></span></li>';
+                });
+                html += "</ul></section>";
+            });
+            if (unresolved.length) {
+                html += '<section class="prereg-region prereg-unresolved">';
+                html += '<div class="prereg-region-head">';
+                html += '<h3 class="prereg-region-name">Регион не распознан</h3>';
+                html += '<span class="prereg-region-count"></span></div>';
+                html += '<ul class="prereg-teams">';
+                unresolved.forEach(function () {
+                    html += '<li><span class="prereg-team-name"></span><span class="prereg-team-school"></span></li>';
+                });
+                html += "</ul></section>";
+            }
+            listEl.innerHTML = html;
+
+            var sections = listEl.querySelectorAll(".prereg-region");
+            var idx = 0;
+            regions.forEach(function (region) {
+                var section = sections[idx++];
+                if (!section) return;
+                section.querySelector(".prereg-region-name").textContent = region.name;
+                section.querySelector(".prereg-region-count").textContent = pluralTeams(region.count);
+                var items = section.querySelectorAll("li");
+                (region.teams || []).forEach(function (team, i) {
+                    if (!items[i]) return;
+                    items[i].querySelector(".prereg-team-name").textContent = team.name || "";
+                    items[i].querySelector(".prereg-team-school").textContent = team.school || "";
+                });
+            });
+            if (unresolved.length) {
+                var uSection = sections[idx];
+                if (uSection) {
+                    uSection.querySelector(".prereg-region-count").textContent = pluralTeams(unresolved.length);
+                    var uItems = uSection.querySelectorAll("li");
+                    unresolved.forEach(function (team, i) {
+                        if (!uItems[i]) return;
+                        uItems[i].querySelector(".prereg-team-name").textContent = team.name || "";
+                        var school = team.school || "";
+                        if (team.location) {
+                            school = school ? school + " · " + team.location : team.location;
+                        }
+                        uItems[i].querySelector(".prereg-team-school").textContent = school;
+                    });
+                }
+            }
+        }
+
+        function applyPayload(data) {
+            paintMap(data);
+            renderList(data);
+            if (statusEl) {
+                statusEl.classList.remove("is-error");
+                if (!data.ok && data.error) {
+                    statusEl.classList.add("is-error");
+                    statusEl.textContent = "Не удалось обновить таблицу. Показываем последний снимок, если он есть.";
+                } else {
+                    statusEl.textContent = data.total_teams
+                        ? ("Всего: " + pluralTeams(data.total_teams))
+                        : "Пока нет заявок";
+                }
+            }
+            if (metaEl && data.updated_at) {
+                try {
+                    var d = new Date(data.updated_at);
+                    metaEl.textContent =
+                        " · обновлено " +
+                        d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+                } catch (e) {
+                    metaEl.textContent = "";
+                }
+            }
+        }
+
+        function load() {
+            // Клоны колоды с aria-hidden не дёргаем лишний раз.
+            if (root.closest && root.closest('[aria-hidden="true"]')) return;
+            fetch("/api/preregistration/", { credentials: "same-origin" })
+                .then(function (res) {
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    return res.json();
+                })
+                .then(applyPayload)
+                .catch(function () {
+                    if (statusEl) {
+                        statusEl.classList.add("is-error");
+                        statusEl.textContent = "Ошибка загрузки предрегистрации";
+                    }
+                });
+        }
+
+        if (viewport && zoomLayer) {
+            var btnIn = root.querySelector("[data-prereg-zoom-in]");
+            var btnOut = root.querySelector("[data-prereg-zoom-out]");
+            var btnReset = root.querySelector("[data-prereg-zoom-reset]");
+            if (btnIn) {
+                btnIn.addEventListener("click", function () {
+                    scale = Math.min(maxScale, scale * 1.25);
+                    applyZoom();
+                });
+            }
+            if (btnOut) {
+                btnOut.addEventListener("click", function () {
+                    scale = Math.max(minScale, scale / 1.25);
+                    if (scale === 1) {
+                        tx = 0;
+                        ty = 0;
+                    }
+                    applyZoom();
+                });
+            }
+            if (btnReset) btnReset.addEventListener("click", resetZoom);
+
+            viewport.addEventListener("wheel", function (event) {
+                event.preventDefault();
+                var factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+                var next = Math.min(maxScale, Math.max(minScale, scale * factor));
+                if (next === scale) return;
+                var rect = viewport.getBoundingClientRect();
+                var cx = event.clientX - rect.left;
+                var cy = event.clientY - rect.top;
+                tx = cx - ((cx - tx) * next) / scale;
+                ty = cy - ((cy - ty) * next) / scale;
+                scale = next;
+                if (scale === 1) {
+                    tx = 0;
+                    ty = 0;
+                }
+                applyZoom();
+            }, { passive: false });
+
+            viewport.addEventListener("pointerdown", function (event) {
+                if (event.button !== 0) return;
+                dragging = true;
+                lastX = event.clientX;
+                lastY = event.clientY;
+                viewport.classList.add("is-panning");
+                try {
+                    viewport.setPointerCapture(event.pointerId);
+                } catch (e) {}
+            });
+            viewport.addEventListener("pointermove", function (event) {
+                if (!dragging) return;
+                tx += event.clientX - lastX;
+                ty += event.clientY - lastY;
+                lastX = event.clientX;
+                lastY = event.clientY;
+                applyZoom();
+            });
+            function endPan(event) {
+                if (!dragging) return;
+                dragging = false;
+                viewport.classList.remove("is-panning");
+                try {
+                    viewport.releasePointerCapture(event.pointerId);
+                } catch (e) {}
+            }
+            viewport.addEventListener("pointerup", endPan);
+            viewport.addEventListener("pointercancel", endPan);
+        }
+
+        load();
+        timer = window.setInterval(load, POLL_MS);
+        document.addEventListener("visibilitychange", function () {
+            if (document.visibilityState === "visible") load();
+        });
+        root.addEventListener(
+            "remove",
+            function () {
+                if (timer) window.clearInterval(timer);
+            },
+            { once: true }
+        );
+    }
+
+    function initAllPreregMaps() {
+        document.querySelectorAll("[data-prereg]").forEach(initPreregMap);
+    }
+
     initAllRussiaMaps();
+    initAllPreregMaps();
 
     if (!preloader || reduce || typeof anime === "undefined") {
         hidePreloader();

@@ -80,6 +80,9 @@
                                     <div class="home-about prose">{{ slide.intro|richtext }}</div>
                                     {% endif %}
                                     {% include "home/includes/home_tournament_info.html" with info=slide.info %}
+                                    {% if slide.russia_svg %}
+                                    {% include "home/includes/prereg_map.html" with svg=slide.russia_svg %}
+                                    {% endif %}
                                 {% else %}
                                     <article class="page{% if slide.kind == 'documents' %} page-documents{% endif %}">
                                         <h1>{{ slide.title }}</h1>

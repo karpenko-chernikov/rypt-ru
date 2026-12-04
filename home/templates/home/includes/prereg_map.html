@@ -1,0 +1,32 @@
+<section class="prereg" data-prereg aria-labelledby="prereg-title">
+    <header class="prereg-head">
+        <h2 class="prereg-title" id="prereg-title">Предрегистрация команд</h2>
+        <p class="prereg-lead">
+            Карта заполняется по ответам из формы. Обновление — раз в минуту.
+            <span class="prereg-meta" data-prereg-meta></span>
+        </p>
+    </header>
+    <div class="prereg-layout">
+        <div class="prereg-map-stage" aria-label="Карта субъектов с командами предрегистрации">
+            <div class="prereg-svg-wrap" data-prereg-viewport>
+                <div class="prereg-svg-inner" data-prereg-zoom>
+                    {{ svg|safe }}
+                </div>
+            </div>
+            <div class="prereg-legend" data-prereg-legend aria-hidden="true">
+                <span class="prereg-legend-label">меньше</span>
+                <span class="prereg-legend-bar"></span>
+                <span class="prereg-legend-label">больше</span>
+            </div>
+            <div class="prereg-zoom-bar" aria-hidden="true">
+                <button type="button" class="prereg-zoom-btn" data-prereg-zoom-in title="Приблизить">+</button>
+                <button type="button" class="prereg-zoom-btn" data-prereg-zoom-out title="Отдалить">−</button>
+                <button type="button" class="prereg-zoom-btn" data-prereg-zoom-reset title="Сбросить">⟲</button>
+            </div>
+        </div>
+        <aside class="prereg-panel" data-prereg-panel aria-live="polite">
+            <p class="prereg-panel-status" data-prereg-status>Загружаем команды…</p>
+            <div class="prereg-list" data-prereg-list></div>
+        </aside>
+    </div>
+</section>

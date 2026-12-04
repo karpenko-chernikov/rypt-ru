@@ -2750,3 +2750,248 @@ body:has(.page-documents .documents) main {
     gap: 0.7rem;
     margin-top: 0.7rem;
 }
+
+/* —— Предрегистрация на главной —— */
+.prereg {
+    margin: 2.4rem 0 1.2rem;
+    max-width: 78rem;
+}
+
+.prereg-head {
+    margin-bottom: 1rem;
+}
+
+.prereg-title {
+    margin: 0 0 0.35rem;
+    font-family: "Alumni Sans", sans-serif;
+    font-weight: 800;
+    font-size: clamp(1.7rem, 3.2vw, 2.35rem);
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+}
+
+.prereg-lead {
+    margin: 0;
+    max-width: 40rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.prereg-meta {
+    color: var(--fg);
+    opacity: 0.72;
+}
+
+.prereg-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.9fr);
+    gap: 1.2rem 1.4rem;
+    align-items: stretch;
+    min-height: min(58vh, 34rem);
+}
+
+.prereg-map-stage {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 18rem;
+}
+
+.prereg-svg-wrap {
+    flex: 1;
+    min-height: 16rem;
+    border: 1px solid var(--line);
+    background:
+        radial-gradient(ellipse 70% 55% at 42% 48%, color-mix(in srgb, var(--gold) 8%, transparent), transparent 70%),
+        var(--bar);
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+}
+
+.prereg-svg-wrap.is-panning {
+    cursor: grabbing;
+}
+
+.prereg-svg-inner {
+    width: 100%;
+    height: 100%;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
+.prereg-svg-wrap svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.prereg-svg-wrap .russia-region {
+    fill: color-mix(in srgb, var(--fg) 12%, var(--bg));
+    stroke: color-mix(in srgb, var(--fg) 26%, transparent);
+    stroke-width: 0.55;
+    vector-effect: non-scaling-stroke;
+    transition: fill 220ms ease, stroke 220ms ease;
+    cursor: default;
+}
+
+.prereg-svg-wrap .russia-region.has-teams {
+    stroke: color-mix(in srgb, var(--gold) 55%, var(--fg));
+}
+
+.prereg-svg-wrap .russia-region.is-hot {
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--gold) 35%, transparent));
+}
+
+.prereg-legend {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-top: 0.55rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+}
+
+.prereg-legend-bar {
+    flex: 1;
+    max-width: 12rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--gold) 22%, var(--bg)),
+        color-mix(in srgb, var(--gold) 55%, var(--bg)),
+        color-mix(in srgb, var(--gold) 88%, var(--fg))
+    );
+}
+
+.prereg-zoom-bar {
+    position: absolute;
+    top: 0.55rem;
+    right: 0.55rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    z-index: 2;
+}
+
+.prereg-zoom-btn {
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bar) 88%, transparent);
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+}
+
+.prereg-zoom-btn:hover,
+.prereg-zoom-btn:focus-visible {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.prereg-panel {
+    min-width: 0;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bar) 88%, transparent);
+    padding: 0.9rem 1rem 1rem;
+    overflow: auto;
+    max-height: min(58vh, 34rem);
+}
+
+.prereg-panel-status {
+    margin: 0 0 0.7rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.prereg-panel-status.is-error {
+    color: color-mix(in srgb, #e07070 80%, var(--fg));
+}
+
+.prereg-region {
+    margin: 0 0 1rem;
+    padding: 0;
+    border: 0;
+}
+
+.prereg-region:last-child {
+    margin-bottom: 0;
+}
+
+.prereg-region-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0 0 0.4rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.prereg-region-name {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.prereg-region-count {
+    flex-shrink: 0;
+    font-size: 0.78rem;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+}
+
+.prereg-teams {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+}
+
+.prereg-team-name {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.prereg-team-school {
+    display: block;
+    margin-top: 0.12rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.3;
+}
+
+.prereg-unresolved {
+    margin-top: 1rem;
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--line);
+}
+
+@media (max-width: 820px) {
+    .prereg-layout {
+        grid-template-columns: 1fr;
+        min-height: 0;
+    }
+
+    .prereg-map-stage {
+        min-height: 14rem;
+    }
+
+    .prereg-svg-wrap {
+        height: 42vw;
+        min-height: 15rem;
+        max-height: 22rem;
+    }
+
+    .prereg-panel {
+        max-height: none;
+    }
+}

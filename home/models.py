@@ -418,6 +418,7 @@ class HomePage(Page):
         context["pages"] = (
             ContentPage.objects.child_of(self).live().public().order_by("path")
         )
+        context["russia_svg"] = load_russia_svg()
         return context
 
     def info_payload(self):

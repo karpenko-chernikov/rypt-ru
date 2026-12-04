@@ -85,6 +85,7 @@ def site_nav(request):
                 "kind": "home",
                 "intro": home.intro,
                 "info": home.info_payload(),
+                "russia_svg": load_russia_svg(),
             }
         )
         for slug, title in NAV_SLUGS:
