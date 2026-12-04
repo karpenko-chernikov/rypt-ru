@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import socket
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -15,13 +16,18 @@ from django.core.cache import cache
 
 from home.regions import REGIONS
 
+# gviz/tq отдаёт CSV прямо с docs.google.com.
+# Обычный /export уводит на googleusercontent.com, до которого с VPS в РФ часто
+# нет маршрута (Errno 101 / timeout).
 SHEET_CSV_URL = getattr(
     settings,
     "PREREG_SHEET_CSV_URL",
-    "https://docs.google.com/spreadsheets/d/1rLsFf61zXNmqtmtCvOZV4cWJ6JRFrJkad6qhONyJePM/export?format=csv&gid=305060563",
+    "https://docs.google.com/spreadsheets/d/1rLsFf61zXNmqtmtCvOZV4cWJ6JRFrJkad6qhONyJePM/gviz/tq?tqx=out:csv&gid=305060563",
 )
 CACHE_KEY = "preregistration:payload:v1"
+LAST_OK_KEY = "preregistration:last_ok:v1"
 CACHE_TTL = getattr(settings, "PREREG_CACHE_TTL", 45)
+LAST_OK_TTL = getattr(settings, "PREREG_LAST_OK_TTL", 60 * 60 * 24)
 
 # Города / районы / короткие формы → код субъекта (без ONLINE).
 CITY_ALIASES = {
@@ -192,12 +198,22 @@ def resolve_region(location: str) -> str | None:
 
 
 def _fetch_csv() -> str:
+    """Тянем CSV. На VPS в РФ часто ломается IPv6 до Google — форсим IPv4."""
     req = urllib.request.Request(
         SHEET_CSV_URL,
         headers={"User-Agent": "rypt-ru-prereg/1.0"},
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return resp.read().decode("utf-8-sig")
+    old_getaddrinfo = socket.getaddrinfo
+
+    def getaddrinfo_v4(host, port, family=0, type=0, proto=0, flags=0):
+        return old_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+    socket.getaddrinfo = getaddrinfo_v4
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.read().decode("utf-8-sig")
+    finally:
+        socket.getaddrinfo = old_getaddrinfo
 
 
 def _parse_rows(csv_text: str) -> list[dict]:
@@ -225,6 +241,30 @@ def _parse_rows(csv_text: str) -> list[dict]:
     return out
 
 
+def _aggregate(rows: list[dict]) -> tuple[list[dict], list[dict], int]:
+    buckets: dict[str, list[dict]] = {}
+    unresolved: list[dict] = []
+    for row in rows:
+        code = resolve_region(row["location"])
+        entry = {"name": row["team"], "school": row["school"]}
+        if code:
+            buckets.setdefault(code, []).append(entry)
+        else:
+            unresolved.append({**entry, "location": row["location"]})
+    regions = [
+        {
+            "code": code,
+            "name": REGIONS.get(code, code),
+            "count": len(teams),
+            "teams": teams,
+        }
+        for code, teams in buckets.items()
+    ]
+    regions.sort(key=lambda r: (-r["count"], r["name"]))
+    max_count = max((r["count"] for r in regions), default=0)
+    return regions, unresolved, max_count
+
+
 def build_payload(force: bool = False) -> dict:
     if not force:
         cached = cache.get(CACHE_KEY)
@@ -234,43 +274,37 @@ def build_payload(force: bool = False) -> dict:
     try:
         csv_text = _fetch_csv()
         rows = _parse_rows(csv_text)
-        error = None
+        regions, unresolved, max_count = _aggregate(rows)
+        payload = {
+            "ok": True,
+            "error": None,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "total_teams": len(rows),
+            "max_count": max_count,
+            "regions": regions,
+            "unresolved": unresolved,
+        }
+        cache.set(CACHE_KEY, payload, CACHE_TTL)
+        cache.set(LAST_OK_KEY, payload, LAST_OK_TTL)
+        return payload
     except (urllib.error.URLError, TimeoutError, OSError, UnicodeError) as exc:
-        rows = []
         error = str(exc)
-
-    buckets: dict[str, list[dict]] = {}
-    unresolved: list[dict] = []
-
-    for row in rows:
-        code = resolve_region(row["location"])
-        entry = {"name": row["team"], "school": row["school"]}
-        if code:
-            buckets.setdefault(code, []).append(entry)
-        else:
-            unresolved.append({**entry, "location": row["location"]})
-
-    regions = []
-    for code, teams in buckets.items():
-        regions.append(
-            {
-                "code": code,
-                "name": REGIONS.get(code, code),
-                "count": len(teams),
-                "teams": teams,
-            }
-        )
-    regions.sort(key=lambda r: (-r["count"], r["name"]))
-
-    max_count = max((r["count"] for r in regions), default=0)
-    payload = {
-        "ok": error is None,
-        "error": error,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "total_teams": len(rows),
-        "max_count": max_count,
-        "regions": regions,
-        "unresolved": unresolved,
-    }
-    cache.set(CACHE_KEY, payload, CACHE_TTL)
-    return payload
+        last_ok = cache.get(LAST_OK_KEY)
+        if last_ok:
+            # Не затираем удачный снимок пустым ответом при сбое сети.
+            stale = dict(last_ok)
+            stale["ok"] = False
+            stale["error"] = error
+            cache.set(CACHE_KEY, stale, CACHE_TTL)
+            return stale
+        empty = {
+            "ok": False,
+            "error": error,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "total_teams": 0,
+            "max_count": 0,
+            "regions": [],
+            "unresolved": [],
+        }
+        cache.set(CACHE_KEY, empty, CACHE_TTL)
+        return empty
