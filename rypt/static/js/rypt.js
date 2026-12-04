@@ -881,16 +881,19 @@
         // Яркая шкала на тёмном фоне: синий → бирюза → золото → коралл.
         var PREREG_SCALE = ["#3d8bfd", "#2ec4a0", "#f0c040", "#ff6a3d"];
 
-        function fillForCount(count, maxCount) {
-            if (!count || !maxCount) {
-                return "color-mix(in srgb, var(--fg) 12%, var(--bg))";
-            }
+        function colorForCount(count, maxCount) {
+            if (!count || !maxCount) return null;
             if (maxCount <= 1) return PREREG_SCALE[0];
             var t = Math.max(0, Math.min(1, (count - 1) / (maxCount - 1)));
             if (t <= 0.34) return PREREG_SCALE[0];
             if (t <= 0.67) return PREREG_SCALE[1];
             if (t < 1) return PREREG_SCALE[2];
             return PREREG_SCALE[3];
+        }
+
+        function fillForCount(count, maxCount) {
+            return colorForCount(count, maxCount)
+                || "color-mix(in srgb, var(--fg) 12%, var(--bg))";
         }
 
         function pluralTeams(n) {
@@ -927,60 +930,68 @@
         function renderList(data) {
             var regions = data.regions || [];
             var unresolved = data.unresolved || [];
+            var maxCount = data.max_count || 0;
             var html = "";
-            regions.forEach(function (region) {
+            regions.forEach(function () {
                 html += '<section class="prereg-region">';
                 html += '<div class="prereg-region-head">';
                 html += '<h3 class="prereg-region-name"></h3>';
                 html += '<span class="prereg-region-count"></span>';
-                html += "</div><ul class=\"prereg-teams\">";
-                (region.teams || []).forEach(function () {
-                    html += '<li><span class="prereg-team-name"></span><span class="prereg-team-school"></span></li>';
-                });
-                html += "</ul></section>";
+                html += '</div><ul class="prereg-teams"></ul></section>';
             });
             if (unresolved.length) {
                 html += '<section class="prereg-region prereg-unresolved">';
                 html += '<div class="prereg-region-head">';
                 html += '<h3 class="prereg-region-name">Регион не распознан</h3>';
                 html += '<span class="prereg-region-count"></span></div>';
-                html += '<ul class="prereg-teams">';
-                unresolved.forEach(function () {
-                    html += '<li><span class="prereg-team-name"></span><span class="prereg-team-school"></span></li>';
-                });
-                html += "</ul></section>";
+                html += '<ul class="prereg-teams"></ul></section>';
             }
             listEl.innerHTML = html;
 
             var sections = listEl.querySelectorAll(".prereg-region");
             var idx = 0;
-            regions.forEach(function (region) {
-                var section = sections[idx++];
+
+            function fillSection(section, title, count, teams, accent) {
                 if (!section) return;
-                section.querySelector(".prereg-region-name").textContent = region.name;
-                section.querySelector(".prereg-region-count").textContent = pluralTeams(region.count);
-                var items = section.querySelectorAll("li");
-                (region.teams || []).forEach(function (team, i) {
-                    if (!items[i]) return;
-                    items[i].querySelector(".prereg-team-name").textContent = team.name || "";
-                    items[i].querySelector(".prereg-team-school").textContent = team.school || "";
+                if (accent) section.style.setProperty("--prereg-accent", accent);
+                section.querySelector(".prereg-region-name").textContent = title;
+                var countEl = section.querySelector(".prereg-region-count");
+                countEl.textContent = String(count);
+                countEl.title = pluralTeams(count);
+                countEl.setAttribute("aria-label", pluralTeams(count));
+                var ul = section.querySelector(".prereg-teams");
+                ul.innerHTML = "";
+                (teams || []).forEach(function (team) {
+                    var li = document.createElement("li");
+                    var name = document.createElement("span");
+                    name.className = "prereg-team-name";
+                    name.textContent = team.name || "";
+                    var school = document.createElement("span");
+                    school.className = "prereg-team-school";
+                    var schoolText = team.school || "";
+                    if (team.location) {
+                        schoolText = schoolText
+                            ? schoolText + " · " + team.location
+                            : team.location;
+                    }
+                    school.textContent = schoolText;
+                    li.appendChild(name);
+                    if (schoolText) li.appendChild(school);
+                    ul.appendChild(li);
                 });
+            }
+
+            regions.forEach(function (region) {
+                fillSection(
+                    sections[idx++],
+                    region.name,
+                    region.count,
+                    region.teams,
+                    colorForCount(region.count, maxCount)
+                );
             });
             if (unresolved.length) {
-                var uSection = sections[idx];
-                if (uSection) {
-                    uSection.querySelector(".prereg-region-count").textContent = pluralTeams(unresolved.length);
-                    var uItems = uSection.querySelectorAll("li");
-                    unresolved.forEach(function (team, i) {
-                        if (!uItems[i]) return;
-                        uItems[i].querySelector(".prereg-team-name").textContent = team.name || "";
-                        var school = team.school || "";
-                        if (team.location) {
-                            school = school ? school + " · " + team.location : team.location;
-                        }
-                        uItems[i].querySelector(".prereg-team-school").textContent = school;
-                    });
-                }
+                fillSection(sections[idx], "Регион не распознан", unresolved.length, unresolved, null);
             }
         }
 
@@ -989,23 +1000,33 @@
             renderList(data);
             if (statusEl) {
                 statusEl.classList.remove("is-error");
-                if (!data.ok && data.error) {
+                if (!data.ok && data.error && !(data.regions || []).length) {
                     statusEl.classList.add("is-error");
-                    statusEl.textContent = "Не удалось обновить таблицу. Показываем последний снимок, если он есть.";
+                    statusEl.textContent = "Не удалось обновить таблицу";
                 } else {
                     statusEl.textContent = data.total_teams
-                        ? ("Всего: " + pluralTeams(data.total_teams))
+                        ? ("Всего " + pluralTeams(data.total_teams))
                         : "Пока нет заявок";
                 }
             }
-            if (metaEl && data.updated_at) {
-                try {
-                    var d = new Date(data.updated_at);
-                    metaEl.textContent =
-                        " · обновлено " +
-                        d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-                } catch (e) {
-                    metaEl.textContent = "";
+            if (metaEl) {
+                if (data.updated_at) {
+                    try {
+                        var d = new Date(data.updated_at);
+                        metaEl.textContent =
+                            "Обновление " +
+                            d.toLocaleString("ru-RU", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit"
+                            });
+                    } catch (e) {
+                        metaEl.textContent = "Обновление…";
+                    }
+                } else {
+                    metaEl.textContent = "Обновление…";
                 }
             }
         }
