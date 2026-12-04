@@ -10,6 +10,7 @@
                     {{ svg|safe }}
                 </div>
             </div>
+            <div class="prereg-tip" data-prereg-tip hidden></div>
             <div class="prereg-legend" data-prereg-legend aria-hidden="true">
                 <span class="prereg-legend-label">меньше</span>
                 <span class="prereg-legend-bar"></span>
@@ -26,4 +27,5 @@
             <div class="prereg-list" data-prereg-list></div>
         </aside>
     </div>
+    {% if region_names %}{{ region_names|json_script:"prereg-names" }}{% endif %}
 </section>

@@ -851,6 +851,8 @@
         var metaEl = root.querySelector("[data-prereg-meta]");
         var viewport = root.querySelector("[data-prereg-viewport]");
         var zoomLayer = root.querySelector("[data-prereg-zoom]");
+        var tipEl = root.querySelector("[data-prereg-tip]");
+        var mapStage = root.querySelector(".prereg-map-stage");
         if (!svg || !listEl) return;
         root.dataset.ready = "1";
 
@@ -864,6 +866,23 @@
         var lastX = 0;
         var lastY = 0;
         var timer = null;
+        var hoverRegion = null;
+        var regionNames = {};
+        var namesNode = root.querySelector("#prereg-names");
+        if (namesNode) {
+            try {
+                regionNames = JSON.parse(namesNode.textContent) || {};
+            } catch (e) {
+                regionNames = {};
+            }
+        }
+
+        function regionFromEventTarget(target) {
+            if (!target) return null;
+            if (target.classList && target.classList.contains("russia-region")) return target;
+            if (typeof target.closest === "function") return target.closest(".russia-region");
+            return null;
+        }
 
         function applyZoom() {
             if (!zoomLayer) return;
@@ -906,6 +925,56 @@
             return n + " команд";
         }
 
+        function tipLabel(path) {
+            if (!path) return "";
+            var code = path.id;
+            var name = path.getAttribute("data-region-name")
+                || regionNames[code]
+                || code;
+            var count = parseInt(path.getAttribute("data-team-count") || "0", 10);
+            if (count > 0) return name + " · " + pluralTeams(count);
+            return name;
+        }
+
+        function hideTip() {
+            if (hoverRegion) hoverRegion.classList.remove("is-hover");
+            hoverRegion = null;
+            if (!tipEl) return;
+            tipEl.hidden = true;
+            tipEl.textContent = "";
+        }
+
+        function placeTip(clientX, clientY) {
+            if (!tipEl || !mapStage || tipEl.hidden) return;
+            var rect = mapStage.getBoundingClientRect();
+            var x = clientX - rect.left + 14;
+            var y = clientY - rect.top + 16;
+            var tipW = tipEl.offsetWidth || 0;
+            var tipH = tipEl.offsetHeight || 0;
+            if (x + tipW > rect.width - 8) x = clientX - rect.left - tipW - 12;
+            if (y + tipH > rect.height - 8) y = clientY - rect.top - tipH - 12;
+            if (x < 8) x = 8;
+            if (y < 8) y = 8;
+            tipEl.style.transform = "translate(" + x + "px," + y + "px)";
+        }
+
+        function showTip(path, clientX, clientY) {
+            if (!tipEl || !path) return;
+            var label = tipLabel(path);
+            if (!label) {
+                hideTip();
+                return;
+            }
+            if (hoverRegion !== path) {
+                if (hoverRegion) hoverRegion.classList.remove("is-hover");
+                hoverRegion = path;
+                path.classList.add("is-hover");
+            }
+            tipEl.hidden = false;
+            tipEl.textContent = label;
+            placeTip(clientX, clientY);
+        }
+
         function paintMap(data) {
             var maxCount = data.max_count || 0;
             var byCode = {};
@@ -916,15 +985,17 @@
                 var code = path.id;
                 var region = byCode[code];
                 var count = region ? region.count : 0;
+                var name = (region && region.name) || regionNames[code] || code;
                 path.style.fill = fillForCount(count, maxCount);
                 path.classList.toggle("has-teams", count > 0);
                 path.classList.toggle("is-hot", maxCount > 0 && count === maxCount && count > 0);
-                if (region) {
-                    path.setAttribute("title", region.name + ": " + pluralTeams(count));
-                } else {
-                    path.removeAttribute("title");
-                }
+                path.setAttribute("data-region-name", name);
+                path.setAttribute("data-team-count", String(count));
+                path.setAttribute("aria-label", count ? name + ", " + pluralTeams(count) : name);
             });
+            if (hoverRegion && tipEl && !tipEl.hidden) {
+                tipEl.textContent = tipLabel(hoverRegion);
+            }
         }
 
         function renderList(data) {
@@ -1094,17 +1165,23 @@
                 lastX = event.clientX;
                 lastY = event.clientY;
                 viewport.classList.add("is-panning");
+                hideTip();
                 try {
                     viewport.setPointerCapture(event.pointerId);
                 } catch (e) {}
             });
             viewport.addEventListener("pointermove", function (event) {
-                if (!dragging) return;
-                tx += event.clientX - lastX;
-                ty += event.clientY - lastY;
-                lastX = event.clientX;
-                lastY = event.clientY;
-                applyZoom();
+                if (dragging) {
+                    tx += event.clientX - lastX;
+                    ty += event.clientY - lastY;
+                    lastX = event.clientX;
+                    lastY = event.clientY;
+                    applyZoom();
+                    return;
+                }
+                var regionEl = regionFromEventTarget(event.target);
+                if (regionEl) showTip(regionEl, event.clientX, event.clientY);
+                else hideTip();
             });
             function endPan(event) {
                 if (!dragging) return;
@@ -1116,7 +1193,18 @@
             }
             viewport.addEventListener("pointerup", endPan);
             viewport.addEventListener("pointercancel", endPan);
+            viewport.addEventListener("pointerleave", hideTip);
         }
+
+        // Имена регионов до первого ответа API — чтобы ховер уже работал.
+        svg.querySelectorAll(".russia-region").forEach(function (path) {
+            var code = path.id;
+            if (!code) return;
+            var name = regionNames[code] || code;
+            path.setAttribute("data-region-name", name);
+            path.setAttribute("data-team-count", "0");
+            path.setAttribute("aria-label", name);
+        });
 
         load();
         timer = window.setInterval(load, POLL_MS);

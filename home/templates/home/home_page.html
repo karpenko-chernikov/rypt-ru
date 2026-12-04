@@ -23,6 +23,6 @@
 {% endif %}
 {% include "home/includes/home_tournament_info.html" with info=page.info_payload %}
 {% if russia_svg %}
-{% include "home/includes/prereg_map.html" with svg=russia_svg %}
+{% include "home/includes/prereg_map.html" with svg=russia_svg region_names=region_names %}
 {% endif %}
 {% endblock %}

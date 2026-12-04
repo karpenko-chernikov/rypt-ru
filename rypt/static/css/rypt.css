@@ -2804,6 +2804,32 @@ body:has(.page-documents .documents) main {
     min-height: 18rem;
 }
 
+.prereg-tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    max-width: min(18rem, calc(100% - 1.2rem));
+    padding: 0.42rem 0.65rem;
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+    background: color-mix(in srgb, var(--bar) 94%, transparent);
+    color: var(--fg);
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 22px color-mix(in srgb, #000 35%, transparent);
+}
+
+.prereg-tip[hidden] {
+    display: none !important;
+}
+
 .prereg-svg-wrap {
     flex: 1;
     min-height: 16rem;
@@ -2851,6 +2877,14 @@ body:has(.page-documents .documents) main {
     stroke: #fff3d0;
     stroke-width: 0.85;
     filter: drop-shadow(0 0 4px color-mix(in srgb, #ff6a3d 55%, transparent));
+}
+
+.prereg-svg-wrap .russia-region:hover,
+.prereg-svg-wrap .russia-region.is-hover {
+    stroke: #fff;
+    stroke-width: 1.05;
+    filter: brightness(1.28) drop-shadow(0 0 5px color-mix(in srgb, #fff 35%, transparent));
+    cursor: pointer;
 }
 
 .prereg-legend {
