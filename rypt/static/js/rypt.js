@@ -900,18 +900,17 @@
         // Яркая шкала на тёмном фоне: синий → бирюза → золото → коралл.
         var PREREG_SCALE = ["#3d8bfd", "#2ec4a0", "#f0c040", "#ff6a3d"];
 
-        function colorForCount(count, maxCount) {
-            if (!count || !maxCount) return null;
-            if (maxCount <= 1) return PREREG_SCALE[0];
-            var t = Math.max(0, Math.min(1, (count - 1) / (maxCount - 1)));
-            if (t <= 0.34) return PREREG_SCALE[0];
-            if (t <= 0.67) return PREREG_SCALE[1];
-            if (t < 1) return PREREG_SCALE[2];
+        // Дискретно по числу команд: 1 / 2 / 3 / 4+ — каждый свой цвет.
+        function colorForCount(count) {
+            if (!count) return null;
+            if (count <= 1) return PREREG_SCALE[0];
+            if (count === 2) return PREREG_SCALE[1];
+            if (count === 3) return PREREG_SCALE[2];
             return PREREG_SCALE[3];
         }
 
-        function fillForCount(count, maxCount) {
-            return colorForCount(count, maxCount)
+        function fillForCount(count) {
+            return colorForCount(count)
                 || "color-mix(in srgb, var(--fg) 12%, var(--bg))";
         }
 
@@ -986,7 +985,7 @@
                 var region = byCode[code];
                 var count = region ? region.count : 0;
                 var name = (region && region.name) || regionNames[code] || code;
-                path.style.fill = fillForCount(count, maxCount);
+                path.style.fill = fillForCount(count);
                 path.classList.toggle("has-teams", count > 0);
                 path.classList.toggle("is-hot", maxCount > 0 && count === maxCount && count > 0);
                 path.setAttribute("data-region-name", name);
@@ -1058,7 +1057,7 @@
                     region.name,
                     region.count,
                     region.teams,
-                    colorForCount(region.count, maxCount)
+                    colorForCount(region.count)
                 );
             });
             if (unresolved.length) {
