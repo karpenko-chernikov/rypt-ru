@@ -140,8 +140,9 @@
         deck.appendChild(firstClone);
         deck.insertBefore(lastClone, originals[0]);
 
+        // Блокировки на время анимации нет намеренно: transitionend приходит не всегда
+        // (клик по текущему разделу, «Назад» посреди сдвига), и навигация зависала.
         var pos = start + 1;
-        var moving = false;
 
         function apply(animate) {
             if (animate && !reduce) deck.classList.add("is-moving");
@@ -166,8 +167,29 @@
             }
         }
 
+        // Колода ещё едет к клону края: переносим её на настоящий слайд,
+        // сохраняя видимое смещение, чтобы следующий переход продолжился плавно.
+        function leaveClone() {
+            if (pos !== 0 && pos !== n + 1) return;
+            var shift = pos === 0 ? n : -n;
+            var x = new DOMMatrix(getComputedStyle(deck).transform).m41;
+            pos += shift;
+            deck.classList.remove("is-moving");
+            deck.style.transform = "translate3d(" + (x - shift * window.innerWidth) + "px,0,0)";
+            void deck.offsetWidth;
+        }
+
+        function step(delta) {
+            leaveClone();
+            go(pos + delta, true);
+        }
+
+        function goTo(index) {
+            leaveClone();
+            go(index + 1, true);
+        }
+
         function go(nextPos, animate) {
-            if (moving && animate) return;
             // «Документы» (PDF) и «Доска заявок» (форма/объявления) не живут
             // внутри transform-колоды — уходим на обычную страницу.
             var probe = nextPos;
@@ -179,12 +201,12 @@
                 (probeSlide.dataset.kind === "documents" || probeSlide.dataset.kind === "training_board") &&
                 probeSlide.dataset.url
             ) {
+                apply(true);
                 window.location.assign(probeSlide.dataset.url);
                 return;
             }
             pos = nextPos;
             var canAnimate = animate && !reduce;
-            if (canAnimate) moving = true;
             apply(canAnimate);
             if (!canAnimate) {
                 if (pos === 0) pos = n;
@@ -204,7 +226,6 @@
 
         deck.addEventListener("transitionend", function (event) {
             if (event.target !== deck || event.propertyName !== "transform") return;
-            moving = false;
             if (pos === 0) {
                 pos = n;
                 apply(false);
@@ -218,10 +239,10 @@
         syncChrome();
 
         document.querySelectorAll(".flip-prev").forEach(function (btn) {
-            btn.addEventListener("click", function () { go(pos - 1, true); });
+            btn.addEventListener("click", function () { step(-1); });
         });
         document.querySelectorAll(".flip-next").forEach(function (btn) {
-            btn.addEventListener("click", function () { go(pos + 1, true); });
+            btn.addEventListener("click", function () { step(1); });
         });
 
         if (railBar) {
@@ -231,7 +252,7 @@
                 event.preventDefault();
                 var i = parseInt(a.getAttribute("data-slide"), 10);
                 if (isNaN(i)) return;
-                go(i + 1, true);
+                goTo(i);
             });
         }
 
@@ -239,20 +260,17 @@
         if (brand) {
             brand.addEventListener("click", function (event) {
                 event.preventDefault();
-                go(1, true);
+                goTo(0);
             });
         }
 
         document.addEventListener("keydown", function (event) {
             if (event.target && /input|textarea|select/i.test(event.target.tagName)) return;
-            if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                go(pos - 1, true);
-            }
-            if (event.key === "ArrowRight") {
-                event.preventDefault();
-                go(pos + 1, true);
-            }
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            // Удержание клавиши листает по одному слайду за анимацию.
+            if (event.repeat && deck.getAnimations().length) return;
+            step(event.key === "ArrowLeft" ? -1 : 1);
         });
 
         var startX = 0;
@@ -270,8 +288,7 @@
             var dx = event.clientX - startX;
             var dy = event.clientY - startY;
             if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-            if (dx < 0) go(pos + 1, true);
-            else go(pos - 1, true);
+            step(dx < 0 ? 1 : -1);
         });
 
         window.addEventListener("popstate", function () {
