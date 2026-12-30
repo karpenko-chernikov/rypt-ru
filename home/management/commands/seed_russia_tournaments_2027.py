@@ -519,18 +519,54 @@ TOURNAMENTS = [
         "problems": None,
     },
     {
-        "slug": "irkutsk",
+        "slug": "bratsk",
         "region_code": "RU-IRK",
-        "title": "Иркутский турнир юных физиков",
-        "city": "Иркутск",
-        "date_note": "",
-        "contacts": "VK: https://vk.ru/irkut_ypt",
+        "title": "Братский турнир юных физиков",
+        "city": "БрГУ, Братск",
+        "date_start": date(2027, 2, 5),
+        "date_end": date(2027, 2, 6),
+        "date_note": "5–6 февраля",
+        "contacts": (
+            "Клим Сладков\n"
+            "VK: https://vk.ru/irkut_ypt\n"
+            "Регистрация: https://forms.yandex.ru/u/6b17ef2e974ab214e464403a"
+        ),
         "info": (
-            '<p>Иркутский ТЮФ. <a href="https://vk.ru/irkut_ypt">Группа VK</a>.</p>'
+            "<p>Физические бои пройдут в Братском государственном университете "
+            "<strong>5–6 февраля 2027</strong>. Играются все 17 заданий сезона; "
+            "для участия нужно выбрать не менее 3 из 17.</p>"
+            "<p>Регистрация: "
+            '<a href="https://forms.yandex.ru/u/6b17ef2e974ab214e464403a">форма</a>. '
+            'Группа: <a href="https://vk.ru/irkut_ypt">vk.ru/irkut_ypt</a>.</p>'
         ),
         "results_url": "https://vk.ru/irkut_ypt",
         "results_label": "Группа VK",
-        "problems": None,
+        "problems": "all",
+    },
+    {
+        "slug": "irkutsk",
+        "region_code": "RU-IRK",
+        "title": "Иркутский турнир юных физиков",
+        "city": "Лицей № 2, Иркутск",
+        "date_start": date(2027, 2, 12),
+        "date_end": date(2027, 2, 13),
+        "date_note": "12–13 февраля",
+        "contacts": (
+            "Клим Сладков\n"
+            "VK: https://vk.ru/irkut_ypt\n"
+            "Регистрация: https://forms.yandex.ru/u/6b22636caeb352002d5508d9/"
+        ),
+        "info": (
+            "<p>Физические бои пройдут <strong>12–13 февраля 2027</strong> "
+            "на базе лицея № 2 г. Иркутска. Играются все 17 заданий сезона.</p>"
+            "<p>Команды 8–11 классов, 3–5 человек. Регистрация до 15 января "
+            "или до 15 команд: "
+            '<a href="https://forms.yandex.ru/u/6b22636caeb352002d5508d9/">форма</a>. '
+            'Группа: <a href="https://vk.ru/irkut_ypt">vk.ru/irkut_ypt</a>.</p>'
+        ),
+        "results_url": "https://vk.ru/irkut_ypt",
+        "results_label": "Группа VK",
+        "problems": "all",
     },
     {
         "slug": "ulyanovsk",
@@ -582,16 +618,34 @@ TOURNAMENTS = [
     {
         "slug": "tatarstan",
         "region_code": "RU-TA",
-        "title": "ТатТЮФ",
-        "city": "Татарстан",
-        "date_note": "",
-        "contacts": "VK: https://vk.ru/club221140625",
-        "info": (
-            '<p>ТатТЮФ (Республика Татарстан). '
-            '<a href="https://vk.ru/club221140625">Группа VK</a>.</p>'
+        "title": "Турнир юных физиков Республики Татарстан",
+        "city": "Казань",
+        "date_start": date(2027, 2, 13),
+        "date_end": date(2027, 2, 14),
+        "date_note": "13–14 февраля 2027",
+        "contacts": (
+            "Оргкомитет ТатТЮФ, Казанская физическая школа\n"
+            "тел./Telegram: +7 (995) 095-60-60\n"
+            "тел./МАКС: +7 (995) 095-60-00\n"
+            "kaz_phys_school@mail.ru\n"
+            "Сайт: https://кфш.сайт\n"
+            "VK: https://vk.ru/club221140625\n"
+            "Регистрация: https://forms.gle/Z7XgDiiDsDWwzx2f6"
         ),
-        "results_url": "https://vk.ru/club221140625",
-        "results_label": "Группа VK",
+        "info": (
+            "<p>Первый в истории республики Турнир юных физиков. "
+            "<strong>13–14 февраля 2027</strong>. Казанская физическая школа "
+            "при поддержке МГУ и Академии наук Республики Татарстан. "
+            "Участие бесплатное.</p>"
+            "<p>Регистрация команд: "
+            '<a href="https://forms.gle/Z7XgDiiDsDWwzx2f6">форма</a>. '
+            'Пост: <a href="https://vk.ru/wall-221140625_296">vk.ru/wall-221140625_296</a>. '
+            '<a href="/static/docs/TatTYuF_Polozhenie.pdf">Положение ТатТЮФ (PDF)</a>.</p>'
+            "<p>Задания оргкомитет публикует не позднее чем за месяц до турнира; "
+            "в младшей и старшей лигах комплекты могут различаться.</p>"
+        ),
+        "results_url": "/static/docs/TatTYuF_Polozhenie.pdf",
+        "results_label": "Положение ТатТЮФ",
         "problems": None,
     },
 ]
