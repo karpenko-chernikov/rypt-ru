@@ -1,10 +1,13 @@
+import hashlib
 import html as html_lib
+import json
 import re
 from datetime import date
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
@@ -34,6 +37,10 @@ from home.html_sanitize import sanitize_limited_html
 # Синтетический столбец матрицы / карточка (не субъект РФ на карте).
 OPEN_ALL_RUSSIA_CODE = "OPEN"
 OPEN_ALL_RUSSIA_TITLE = "Открытый всероссийский турнир"
+
+# Повтор того же объявления с того же IP в течение минуты — это двойной клик.
+SUBMISSION_TTL = 60
+SUBMISSION_PENDING = "pending"
 
 
 def public_page_q() -> Q:
@@ -1508,6 +1515,13 @@ class RegionalPhoto(Orderable):
 class TrainingBoardCard(models.Model):
     """Объявление на «Доске заявок на тренировочные бои» (создают посетители сайта)."""
 
+    STATUS_PUBLISHED = "published"
+    STATUS_REJECTED = "rejected"
+    STATUS_CHOICES = [
+        (STATUS_PUBLISHED, "Опубликовано"),
+        (STATUS_REJECTED, "Отклонено"),
+    ]
+
     team_name = models.CharField("Название команды", max_length=200)
     dates = models.CharField("Примерные даты", max_length=200)
     city = models.CharField("Город (или онлайн)", max_length=200)
@@ -1521,8 +1535,25 @@ class TrainingBoardCard(models.Model):
         help_text="Хранится только как хэш; сам пароль не показывается.",
     )
     created_at = models.DateTimeField("Создано", auto_now_add=True, db_index=True)
+    status = models.CharField(
+        "Статус",
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_PUBLISHED,
+        # Значение и на уровне БД: после отката релиза прежний код, который
+        # не знает об этих полях, должен по-прежнему сохранять объявления.
+        db_default=STATUS_PUBLISHED,
+        help_text="Отклонённые объявления на сайте не видны.",
+    )
+    moderation_note = models.CharField(
+        "Результат проверки", max_length=300, blank=True, default="", db_default=""
+    )
+    ip = models.GenericIPAddressField("IP отправителя", null=True, blank=True)
 
     panels = [
+        FieldPanel("status"),
+        FieldPanel("moderation_note", read_only=True),
+        FieldPanel("ip", read_only=True),
         FieldPanel("team_name"),
         FieldPanel("dates"),
         FieldPanel("city"),
@@ -1547,6 +1578,24 @@ class TrainingBoardCard(models.Model):
         return check_password(raw_password, self.password_hash)
 
 
+class TrainingBoardBan(models.Model):
+    """IP, с которого навсегда закрыта публикация на «Доске заявок»."""
+
+    ip = models.GenericIPAddressField("IP", unique=True)
+    note = models.CharField("Причина", max_length=300, blank=True)
+    created_at = models.DateTimeField("Заблокирован", auto_now_add=True)
+
+    panels = [FieldPanel("ip"), FieldPanel("note")]
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Блокировка IP на доске заявок"
+        verbose_name_plural = "Блокировки IP на доске заявок"
+
+    def __str__(self):
+        return self.ip
+
+
 class TrainingBoardPage(Page):
     """Страница «Доска заявок на тренировочные бои»: форма создания и список объявлений."""
 
@@ -1563,15 +1612,30 @@ class TrainingBoardPage(Page):
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
-        context["cards"] = self.cards()
-        context["create_form"] = self._fresh_create_form(request)
-        context["board_error"] = None
+        context.update(self._board_context(request))
         return context
+
+    def _board_context(self, request, create_form=None, board_error=None):
+        from editor.security import client_ip
+        from home.moderation import is_banned
+
+        contacts = ContactsPage.objects.live().first()
+        return {
+            "cards": self.cards(),
+            # Новая captcha — только вместе с новой формой: у формы с ошибками
+            # на экране остаётся прежний вопрос.
+            "create_form": create_form or self._fresh_create_form(request),
+            "board_error": board_error,
+            "posting_banned": is_banned(client_ip(request)),
+            "contacts_url": contacts.get_url(request) if contacts else None,
+        }
 
     def cards(self):
         """Публичные данные карточек + токен формы удаления для шаблона."""
         items = []
-        for card in TrainingBoardCard.objects.order_by("-created_at"):
+        for card in TrainingBoardCard.objects.filter(
+            status=TrainingBoardCard.STATUS_PUBLISHED
+        ).order_by("-created_at"):
             items.append(
                 {
                     "id": card.pk,
@@ -1598,9 +1662,7 @@ class TrainingBoardPage(Page):
 
     def _render_page(self, request, create_form=None, board_error=None):
         context = super().get_context(request)
-        context["cards"] = self.cards()
-        context["create_form"] = create_form or self._fresh_create_form(request)
-        context["board_error"] = board_error
+        context.update(self._board_context(request, create_form, board_error))
         return TemplateResponse(request, self.get_template(request), context)
 
     def serve(self, request, *args, **kwargs):
@@ -1612,10 +1674,27 @@ class TrainingBoardPage(Page):
                 return self._handle_delete(request)
         return super().serve(request, *args, **kwargs)
 
+    def _submission_key(self, request, ip):
+        """Ключ кэша: одно и то же объявление с одного IP."""
+        fields = ("team_name", "dates", "city", "tasks", "comments", "contact")
+        content = json.dumps([ip] + [request.POST.get(name, "") for name in fields])
+        return f"training-board-submit:{hashlib.sha256(content.encode()).hexdigest()}"
+
     def _handle_create(self, request):
         from editor.security import client_ip, throttle
+        from home.moderation import ban_repeat_offender, is_banned, moderate, normalize_ip
 
         ip = client_ip(request)
+        if is_banned(ip):
+            return self._render_page(request)
+
+        # Двойной клик или обновление страницы — та же отправка, а не вторая:
+        # иначе одно ошибочное отклонение сразу превратилось бы в вечный бан.
+        submission_key = self._submission_key(request, ip)
+        duplicate = self._duplicate_response(request, submission_key)
+        if duplicate is not None:
+            return duplicate
+
         if throttle(f"training-board-create:{ip}", limit=5, window=3600):
             return self._render_page(
                 request,
@@ -1635,20 +1714,56 @@ class TrainingBoardPage(Page):
             captcha_expected=expected,
         )
         if form.is_valid():
+            if not cache.add(submission_key, SUBMISSION_PENDING, SUBMISSION_TTL):
+                return self._duplicate_response(request, submission_key)
+            request.session.pop(CAPTCHA_ANSWER_KEY, None)
+            request.session.pop(CAPTCHA_QUESTION_KEY, None)
+            # Сохраняем сессию до долгой проверки: сохранение в конце запроса
+            # затёрло бы captcha, выданную за это время другой вкладке.
+            request.session.save()
+            request.session.modified = False
+
+            fields = {
+                name: form.cleaned_data[name]
+                for name in ("team_name", "dates", "city", "tasks", "comments", "contact")
+            }
+            verdict = moderate(fields)
             card = TrainingBoardCard(
-                team_name=form.cleaned_data["team_name"],
-                dates=form.cleaned_data["dates"],
-                city=form.cleaned_data["city"],
-                tasks=form.cleaned_data["tasks"],
-                comments=form.cleaned_data["comments"],
-                contact=form.cleaned_data["contact"],
+                **fields,
+                status=(
+                    TrainingBoardCard.STATUS_REJECTED
+                    if verdict.is_spam
+                    else TrainingBoardCard.STATUS_PUBLISHED
+                ),
+                moderation_note=verdict.note,
+                ip=normalize_ip(ip),
             )
             card.set_password(form.cleaned_data["password"])
             card.save()
-            request.session.pop(CAPTCHA_ANSWER_KEY, None)
-            request.session.pop(CAPTCHA_QUESTION_KEY, None)
-            return redirect(f"{self.get_url(request)}?created=1")
+            if verdict.is_spam:
+                ban_repeat_offender(ip)
+            outcome = "rejected" if verdict.is_spam else "created"
+            cache.set(submission_key, outcome, SUBMISSION_TTL)
+            return self._redirect_to_outcome(request, outcome)
         return self._render_page(request, create_form=form)
+
+    def _redirect_to_outcome(self, request, outcome):
+        return redirect(f"{self.get_url(request)}?{outcome}=1")
+
+    def _duplicate_response(self, request, submission_key):
+        """Ответ на повторную отправку того же объявления; None — если её не было."""
+        outcome = cache.get(submission_key)
+        if outcome is None:
+            return None
+        if outcome != SUBMISSION_PENDING:
+            return self._redirect_to_outcome(request, outcome)
+        return self._render_page(
+            request,
+            board_error=(
+                "Это объявление уже проверяется. "
+                "Подождите несколько секунд и обновите страницу."
+            ),
+        )
 
     def _handle_delete(self, request):
         from editor.security import client_ip, throttle
@@ -1659,7 +1774,9 @@ class TrainingBoardPage(Page):
             error = errors[0] if errors else "Не удалось удалить объявление."
             return self._render_page(request, board_error=str(error))
 
-        card = TrainingBoardCard.objects.filter(pk=form.card_id).first()
+        card = TrainingBoardCard.objects.filter(
+            pk=form.card_id, status=TrainingBoardCard.STATUS_PUBLISHED
+        ).first()
         if card is None:
             return self._render_page(request, board_error="Объявление уже удалено.")
 
@@ -1680,7 +1797,7 @@ class TrainingBoardPage(Page):
 @receiver(post_save, sender=TrainingBoardCard)
 def _notify_training_board_card_created(sender, instance, created, **kwargs):
     """Уведомить администраторов о новой заявке после фактического коммита."""
-    if not created:
+    if not created or instance.status != TrainingBoardCard.STATUS_PUBLISHED:
         return
     from home.notifications import notify_training_board_card
 

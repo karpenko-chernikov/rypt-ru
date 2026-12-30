@@ -2648,15 +2648,25 @@ body:has(.page-documents .documents) main {
     transition: background 0.2s, color 0.2s;
 }
 
-.board-submit:hover,
+.board-submit:not(:disabled):hover,
 .board-delete-submit:not(:disabled):hover {
     background: var(--gold);
     color: #222;
 }
 
+.board-submit:disabled,
 .board-delete-submit:disabled {
     opacity: 0.45;
     cursor: default;
+}
+
+/* Ловушка для ботов: поле есть в форме, но людям не видно. */
+.board-extra {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
 }
 
 .board-cards {

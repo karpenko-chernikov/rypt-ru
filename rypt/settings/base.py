@@ -97,6 +97,10 @@ DATABASES = {
         # (иначе периодически вылетает "database is locked" → 500).
         "OPTIONS": {
             "timeout": 20,
+            # Транзакция сразу берёт блокировку записи. Иначе при параллельных
+            # потоках транзакция «прочитал — записал» падает с "database is
+            # locked" мгновенно, не дожидаясь timeout.
+            "transaction_mode": "IMMEDIATE",
             "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
         },
     }
@@ -214,6 +218,15 @@ UMAMI_DOMAINS = os.environ.get("UMAMI_DOMAINS", "").strip()
 TG_READER_URL = os.environ.get("TG_READER_URL", "").strip()
 TG_READER_TOKEN = os.environ.get("TG_READER_TOKEN", "").strip()
 TG_NOTIFY_TIMEOUT = 10
+
+# Модерация «Доски заявок»: OpenAI-совместимый API (…/v1). Пустые значения =
+# проверка выключена, объявления публикуются сразу.
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").strip()
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "").strip()
+LLM_MODEL = os.environ.get("LLM_MODEL", "").strip()
+# Предел на всю проверку, секунды. Вместе с TG_NOTIFY_TIMEOUT должен
+# укладываться в proxy_read_timeout Nginx (60 с).
+LLM_TIMEOUT = 20
 
 # Кабинет: регистрация только по одноразовым приглашениям
 # (python manage.py create_editor_invite)

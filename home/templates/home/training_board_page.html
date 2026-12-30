@@ -17,6 +17,18 @@
     {% if request.GET.deleted %}
         <p class="board-notice board-notice--ok">Объявление удалено.</p>
     {% endif %}
+    {% if posting_banned %}
+        <p class="board-notice board-notice--error">
+            Публикация объявлений с вашего адреса закрыта: автоматическая проверка отклонила их несколько раз.
+            Если это ошибка, напишите нам: {% if contacts_url %}<a href="{{ contacts_url }}">контакты</a>{% else %}контакты есть на сайте{% endif %}.
+        </p>
+    {% elif request.GET.rejected %}
+        <p class="board-notice board-notice--error">
+            Объявление не опубликовано: автоматическая проверка решила, что оно не похоже на заявку на тренировочный бой.
+            Если это ошибка, напишите нам: {% if contacts_url %}<a href="{{ contacts_url }}">контакты</a>{% else %}контакты есть на сайте{% endif %}.
+            После второго отклонения публикация с вашего адреса будет закрыта навсегда.
+        </p>
+    {% endif %}
     {% if board_error %}
         <p class="board-notice board-notice--error">{{ board_error }}</p>
     {% endif %}
@@ -76,6 +88,7 @@
         {% endif %}
     </section>
 
+    {% if not posting_banned %}
     <section class="board-form">
         <h2>Создать объявление</h2>
         <p class="board-form-lead">
@@ -85,10 +98,14 @@
             объявление. Объявления старше 3 месяцев могут быть удалены администрацией.
         </p>
 
-        <form method="post" class="board-create-form">
+        <form method="post" class="board-create-form" data-create-form>
             {% csrf_token %}
             <input type="hidden" name="action" value="create">
-            {{ create_form.website }}
+            <div class="board-extra" aria-hidden="true">
+                <label for="{{ create_form.website.id_for_label }}">{{ create_form.website.label }}</label>
+                {{ create_form.website }}
+            </div>
+            {% for error in create_form.website.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
 
             {% if create_form.non_field_errors %}
                 <div class="field-errors">
@@ -98,18 +115,19 @@
                 </div>
             {% endif %}
 
-            {% for field in create_form.visible_fields %}
+            {% for field in create_form.visible_fields %}{% if field.name != "website" %}
                 <div class="field{% if field.errors %} has-errors{% endif %}">
                     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                     {{ field }}
                     {% if field.help_text %}<p class="hint">{{ field.help_text }}</p>{% endif %}
                     {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
                 </div>
-            {% endfor %}
+            {% endif %}{% endfor %}
 
-            <button type="submit" class="board-submit">Опубликовать объявление</button>
+            <button type="submit" class="board-submit" data-create-submit>Опубликовать объявление</button>
         </form>
     </section>
+    {% endif %}
 
 </article>
 {% endblock %}
@@ -117,6 +135,22 @@
 {% block scripts %}
 <script>
     (function () {
+        // Проверка занимает несколько секунд — не даём отправить форму дважды.
+        var createForm = document.querySelector("[data-create-form]");
+        if (createForm) {
+            var submit = createForm.querySelector("[data-create-submit]");
+            var submitText = submit.textContent;
+            createForm.addEventListener("submit", function () {
+                submit.disabled = true;
+                submit.textContent = "Проверяем объявление…";
+            });
+            // Возврат кнопкой «Назад» показывает страницу в сохранённом виде.
+            window.addEventListener("pageshow", function () {
+                submit.disabled = false;
+                submit.textContent = submitText;
+            });
+        }
+
         document.querySelectorAll("[data-delete-form]").forEach(function (form) {
             var btn = form.querySelector("[data-delete-submit]");
             if (!btn) return;

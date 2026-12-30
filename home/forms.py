@@ -77,7 +77,12 @@ class TrainingBoardCreateForm(forms.Form):
         ),
     )
     # Honeypot: люди его не видят и не заполняют; боты — заполняют.
-    website = forms.CharField(required=False, widget=forms.HiddenInput)
+    # Обычное текстовое поле, спрятанное в CSS: type="hidden" боты пропускают.
+    website = forms.CharField(
+        label="Сайт",
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off", "tabindex": "-1"}),
+    )
 
     def __init__(self, *args, captcha_question="", captcha_expected=None, **kwargs):
         super().__init__(*args, **kwargs)

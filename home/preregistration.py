@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import csv
+import http.client
 import io
 import re
-import socket
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 
 from django.conf import settings
 from django.core.cache import cache
@@ -197,23 +197,27 @@ def resolve_region(location: str) -> str | None:
     return None
 
 
+class _IPv4HTTPSHandler(urllib.request.HTTPSHandler):
+    """HTTPS только по IPv4, без подмены socket.getaddrinfo: она общая для всех
+    потоков процесса, и параллельные запросы могли оставить её навсегда.
+
+    С исходящим адресом 0.0.0.0 сокет IPv6 не создаётся, и соединение идёт
+    по следующему, IPv4-адресу хоста.
+    """
+
+    def https_open(self, req):
+        connection = partial(http.client.HTTPSConnection, source_address=("0.0.0.0", 0))
+        return self.do_open(connection, req)
+
+
 def _fetch_csv() -> str:
     """Тянем CSV. На VPS в РФ часто ломается IPv6 до Google — форсим IPv4."""
     req = urllib.request.Request(
         SHEET_CSV_URL,
         headers={"User-Agent": "rypt-ru-prereg/1.0"},
     )
-    old_getaddrinfo = socket.getaddrinfo
-
-    def getaddrinfo_v4(host, port, family=0, type=0, proto=0, flags=0):
-        return old_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
-
-    socket.getaddrinfo = getaddrinfo_v4
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            return resp.read().decode("utf-8-sig")
-    finally:
-        socket.getaddrinfo = old_getaddrinfo
+    with urllib.request.build_opener(_IPv4HTTPSHandler).open(req, timeout=20) as resp:
+        return resp.read().decode("utf-8-sig")
 
 
 def _parse_rows(csv_text: str) -> list[dict]:
